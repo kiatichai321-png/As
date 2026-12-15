@@ -1,0 +1,682 @@
+task.spawn(function()
+	local ok, err = pcall(function()
+		local Players = game:GetService("Players")
+		local RunService = game:GetService("RunService")
+		local UserInputService = game:GetService("UserInputService")
+		local Lighting = game:GetService("Lighting")
+		local VirtualUser = game:GetService("VirtualUser")
+		local ReplicatedStorage = game:GetService("ReplicatedStorage")
+
+		local plr = Players.LocalPlayer
+		if not plr then
+			for _ = 1, 100 do
+				plr = Players.LocalPlayer or Players:GetPlayers()[1]
+				if plr then
+					break
+				end
+				task.wait(0.05)
+			end
+		end
+		if not plr then
+			return
+		end
+
+		local guiParent = plr:FindFirstChildOfClass("PlayerGui") or plr:WaitForChild("PlayerGui", 10)
+		if not guiParent then
+			return
+		end
+
+		for _, connName in ipairs({ "TP99_Loop", "TP99_Afk", "TP99_Tp", "TP99_Char", "TP99_Jump", "TP99_Added", "TP99_Removed" }) do
+			if _G[connName] then
+				pcall(function()
+					_G[connName]:Disconnect()
+				end)
+				_G[connName] = nil
+			end
+		end
+
+		if guiParent:FindFirstChild("ThePran99") then
+			pcall(function()
+				guiParent.ThePran99:Destroy()
+			end)
+		end
+
+		local DEFAULT_BG_ID = "134685354872395"
+		local XMAS_BG_ID = "79340786772697"
+
+		local rgb = Color3.fromRGB
+		local WH = rgb(255, 255, 255)
+
+		local COLS = {
+			rgb(220, 38, 38), rgb(115, 25, 35), rgb(249, 115, 22), rgb(253, 186, 140), rgb(250, 204, 21), rgb(190, 242, 100), rgb(110, 231, 183),
+			rgb(16, 185, 129), rgb(107, 114, 75), rgb(167, 243, 208), rgb(56, 189, 248), rgb(20, 184, 166), rgb(37, 99, 235), rgb(23, 37, 84),
+			rgb(168, 85, 247), rgb(196, 181, 253), rgb(244, 114, 182), rgb(255, 255, 255), rgb(139, 90, 43), rgb(113, 113, 122)
+		}
+
+		-- แยกสี ESP แต่ละหมวด / สัตว์ / ผี / ต้นไม้ / หิน ไม่ให้ซ้ำกัน
+		local ESP_DISTINCT_COL = {
+			player = rgb(56, 189, 248),
+			monk = rgb(255, 175, 40),
+			bandit = rgb(225, 45, 75),
+			chest = rgb(250, 204, 21),
+			tree = rgb(34, 197, 94),
+			rock = rgb(148, 163, 184),
+			node_other = rgb(45, 212, 191),
+
+			["เสือสมิง"] = rgb(255, 55, 55),
+			["หมูป่า"] = rgb(249, 115, 22),
+			["กวาง"] = rgb(132, 204, 22),
+			["ไก่"] = rgb(253, 224, 71),
+			["กระต่าย"] = rgb(244, 114, 182),
+			["หมาป่า"] = rgb(99, 102, 241),
+			["หมี"] = rgb(161, 98, 7),
+			["สัตว์เลี้ยง"] = rgb(232, 121, 249),
+			["สัตว์"] = rgb(16, 185, 129),
+
+			["ผีกระสือ"] = rgb(217, 70, 239),
+			["ผีกระหัง"] = rgb(139, 92, 246),
+			["เปรต"] = rgb(244, 63, 94),
+			["ผีปอบ"] = rgb(190, 18, 60),
+			["ผีนางตานี"] = rgb(52, 211, 153),
+			["ผีโพง"] = rgb(251, 146, 60),
+			["ผีตาโขน"] = rgb(96, 165, 250),
+			["ผีดิบ"] = rgb(163, 230, 53),
+			["ผี (Spirit)"] = rgb(192, 132, 252),
+			["ผี (Ghost)"] = rgb(129, 140, 248),
+			["ผี"] = rgb(168, 85, 247)
+		}
+
+		local ESP_LAYER_HEIGHT = {
+			e = 4.6,
+			mk = 4.0,
+			bn = 4.0,
+			t = 3.5,
+			b = 3.5,
+			d = 3.5,
+			a = 3.5,
+			g = 4.2,
+			c = 3.5,
+			nd = 1.8
+		}
+
+		local ESP_LAYER_Z = {
+			e = 25,
+			mk = 22,
+			bn = 21,
+			g = 20,
+			t = 18,
+			b = 17,
+			d = 16,
+			a = 15,
+			c = 12,
+			nd = 8
+		}
+
+		local function createDefaultSettings()
+			return {
+				Farm = false,
+				Aura = false,
+				Mine = false,
+				AutoBlock = false,
+				SteadyShot = false,
+				Camlock = false,
+				SmartAim = false,
+				AimHead = true,
+				RapidSwing = false,
+				RapidFire = false,
+				Range = 35,
+				RangedRange = 55,
+				HitMs = 160,
+				TargetGhosts = false,
+				TargetBeasts = false,
+				TargetBandits = false,
+				TargetAnimals = false,
+				TargetPlayers = false,
+
+				ESP = false,
+				MonkEsp = false,
+				Boar = false,
+				Deer = false,
+				Tiger = false,
+				Chest = false,
+				AllAnimal = false,
+				AllGhost = false,
+				BanditEsp = false,
+				WorldNodeEsp = false,
+				RainbowEsp = false,
+				EspMaxM = 1500,
+				EspShowMaxM = 3000,
+				EspDotMode = false,
+				ColIdx = 15,
+
+				Chop = false,
+				ChopRange = 30,
+				AutoLoot = false,
+				InstantE = false,
+				AntiAfk = false,
+				AutoHeal = false,
+				HealPct = 65,
+
+				Night = false,
+				Run = false,
+				Speed = 28,
+				JumpPower = 50,
+				Noclip = false,
+				InfJump = false,
+				Fly = false,
+				FlySpeed = 45,
+				ClickTp = false,
+
+				MenuAlphaPct = 0,
+				BgAlphaPct = 14,
+				HideBubbleOnOpen = false,
+				Open = true,
+				Smooth = false,
+				ThemeIdx = 15,
+				BgImg = true,
+				XmasBg = false
+			}
+		end
+
+		local S = createDefaultSettings()
+
+		local K = {
+			Monk = { "พระสงฆ์", "หลวงพ่อ", "พระ", "monk", "priest" },
+			T = { "เสือสมิง", "weretiger", "tiger", "เสือ" },
+			B = { "boar", "hog", "wildboar", "warthog", "pig", "หมูป่า" },
+			D = { "deer", "stag", "buck", "doe", "fawn", "กวาง" },
+			DigSite = { "digsite", "dig site", "dig" },
+			W = { "tree", "trunk", "log", "wood", "palm", "pine", "oak", "ต้นไม้", "ไม้", "timber" },
+			M = { "rock", "stone", "ore", "boulder", "mine", "mining", "หิน", "แร่", "ก้อนหิน", "เหมือง", "crystal", "iron", "gold", "copper" },
+			X = { "pickaxe", "axe", "hatchet", "gun", "pistol", "rifle", "shotgun", "bow", "knife", "blade", "machete", "sword", "spear", "staff", "อีเต้อ", "ขวาน", "ปืน", "มีด", "ดาบ", "หอก" },
+			AxeTool = { "axe", "hatchet", "knife", "machete", "ขวาน", "มีด" },
+			MineTool = { "pickaxe", "อีเต้อ", "หิน", "mining", "พลั่ว", "shovel" },
+			Heal = { "bandage", "potion", "heal", "med", "herb", "firstaid", "ยา", "แผล", "ฟื้น" },
+			Bandit = { "bandit", "raider", "thief", "outlaw", "โจร", "ผู้ร้าย", "โจรป่า" },
+			Animal = { "boar", "hog", "wildboar", "warthog", "หมูป่า", "deer", "stag", "buck", "doe", "fawn", "กวาง", "pet", "สัตว์เลี้ยง", "companion", "animal", "chicken", "ไก่", "rabbit", "กระต่าย", "beast", "wolf", "หมาป่า", "bear", "หมี", "critter", "fauna", "weretiger", "tiger", "เสือสมิง", "เสือ" },
+			Ghost = { "ผี", "ghost", "spirit", "กระสือ", "krasue", "กระหัง", "krahang", "เปรต", "pret", "ปอบ", "pop", "ตานี", "tanee", "นางตานี", "ผีโพง", "ผีตาโขน", "zombie", "undead", "specter", "phantom", "wraith", "ghoul", "entity", "monster" }
+		}
+
+		local baseSpd, baseJump = nil, nil
+		local hls = {}
+		local act = 0
+		local origL = nil
+		local smOn = false
+		local smSnap = { parts = {}, fx = {}, shadows = nil }
+		local ncParts = {}
+		local savedCF, safeCF, spawnCF = nil, nil, nil
+		local promptBak = {}
+		local bgImgs = {}
+		local lastAtkRemTime = 0
+		local cachedAtkRemotes = nil
+		local lastRemScan = 0
+		local activeTarget = nil
+		local activeTargetKind = nil
+		local lastMoveToTarget = nil
+		local lastMoveToTime = 0
+		local lastPlatformSync = 0
+		local lastAppliedMobile = nil
+		local sg, win, openClose = nil, nil, nil
+
+		local cachedModels = {}
+		local cachedNodes = {}
+		local cachedChests = {}
+		local cachedPrompts = {}
+		local cachedClicks = {}
+		local chestSet = setmetatable({}, { __mode = "k" })
+		local labelCache = setmetatable({}, { __mode = "k" })
+		local rootCache = setmetatable({}, { __mode = "k" })
+		local dynamicColorCache = {}
+		local lastCacheRebuild = 0
+		local cacheBusy = false
+
+		local function ch()
+			return plr and plr.Character
+		end
+
+		local function hm()
+			local c = ch()
+			return c and (c:FindFirstChildOfClass("Humanoid") or c:FindFirstChildWhichIsA("Humanoid", true))
+		end
+
+		local function rt(m)
+			if not m or not m.Parent then
+				return nil
+			end
+			local cRoot = rootCache[m]
+			if cRoot and cRoot.Parent then
+				return cRoot
+			end
+			local found = nil
+			if m:IsA("BasePart") then
+				found = m
+			elseif m:IsA("ProximityPrompt") or m:IsA("ClickDetector") then
+				found = m.Parent and rt(m.Parent)
+			else
+				found = m:FindFirstChild("HumanoidRootPart")
+					or m:FindFirstChild("Torso")
+					or m:FindFirstChild("UpperTorso")
+					or m:FindFirstChild("Head")
+					or m.PrimaryPart
+					or m:FindFirstChildWhichIsA("BasePart", true)
+			end
+			if found then
+				rootCache[m] = found
+			end
+			return found
+		end
+
+		local function kw(n, t)
+			n = string.lower(tostring(n or ""))
+			if n == "" then
+				return false
+			end
+			for _, w in ipairs(t) do
+				if string.find(n, string.lower(w), 1, true) then
+					return true
+				end
+			end
+			return false
+		end
+
+		local function ip(m)
+			if not m then
+				return false
+			end
+			local c = ch()
+			if c and (m == c or m:IsDescendantOf(c)) then
+				return true
+			end
+			for _, p in ipairs(Players:GetPlayers()) do
+				if p.Character and (m == p.Character or m:IsDescendantOf(p.Character)) then
+					return true
+				end
+			end
+			return false
+		end
+
+		local function isMobileDevice()
+			local okT, touch = pcall(function()
+				return UserInputService.TouchEnabled
+			end)
+			local okK, kb = pcall(function()
+				return UserInputService.KeyboardEnabled
+			end)
+			local okM, mouse = pcall(function()
+				return UserInputService.MouseEnabled
+			end)
+			local cam = workspace.CurrentCamera
+			local vp = cam and cam.ViewportSize or Vector2.new(1280, 720)
+			if okT and touch then
+				if (okK and kb) or (okM and mouse) then
+					return vp.X <= 1024
+				end
+				return true
+			end
+			return vp.X <= 768
+		end
+
+		local function applyDeviceLayout(mobile)
+			if not win or not openClose then
+				return
+			end
+			local cam = workspace.CurrentCamera
+			local vp = cam and cam.ViewportSize or Vector2.new(1280, 720)
+			if mobile then
+				local mw = math.clamp(vp.X - 36, 330, 480)
+				local mh = math.clamp(vp.Y - 40, 232, 292)
+				win.Size = UDim2.new(0, mw, 0, mh)
+				win.Position = UDim2.new(0.5, -mw / 2 - 14, 0.5, -mh / 2)
+				openClose.Size = UDim2.new(0, 60, 0, 60)
+				openClose.Position = UDim2.new(0, 12, 0.5, -30)
+			else
+				win.Size = UDim2.new(0, 548, 0, 316)
+				win.Position = UDim2.new(0.5, -274, 0.5, -158)
+				openClose.Size = UDim2.new(0, 56, 0, 56)
+				openClose.Position = UDim2.new(0, 14, 0.5, -28)
+			end
+		end
+
+		local function syncPlatformMode(force)
+			local now = os.clock()
+			if not force and (now - lastPlatformSync) < 3.0 then
+				return
+			end
+			lastPlatformSync = now
+			local mobile = isMobileDevice()
+			if mobile ~= lastAppliedMobile or force then
+				lastAppliedMobile = mobile
+				applyDeviceLayout(mobile)
+			end
+			local h = hm()
+			if h and not h.AutoRotate then
+				h.AutoRotate = true
+			end
+			local cam = workspace.CurrentCamera
+			if cam and not S.Camlock and cam.CameraType == Enum.CameraType.Scriptable then
+				cam.CameraType = Enum.CameraType.Custom
+			end
+		end
+
+		local function stopTargetAndRestoreMode()
+			activeTarget = nil
+			activeTargetKind = nil
+			lastMoveToTarget = nil
+			syncPlatformMode(true)
+		end
+
+		local function moveCharacterToward(h, targetPos, targetKey)
+			if not h or h.Health <= 0 or not targetPos then
+				return
+			end
+			local now = os.clock()
+			if lastMoveToTarget == targetKey and (now - lastMoveToTime) < 0.5 then
+				return
+			end
+			lastMoveToTarget = targetKey
+			lastMoveToTime = now
+			h.AutoRotate = true
+			h:MoveTo(targetPos)
+		end
+
+		local function lbl(o, useCacheOnly)
+			if not o or not o.Parent then
+				return ""
+			end
+			local hitCache = labelCache[o]
+			if hitCache then
+				return hitCache
+			end
+			local parts = { tostring(o.Name or "") }
+			local h = o:IsA("Model") and (o:FindFirstChildOfClass("Humanoid") or o:FindFirstChildWhichIsA("Humanoid", true))
+			if h and h.DisplayName and h.DisplayName ~= "" then
+				table.insert(parts, tostring(h.DisplayName))
+			end
+			if not useCacheOnly then
+				local count = 0
+				for _, d in ipairs(o:GetDescendants()) do
+					if (d:IsA("TextLabel") or d:IsA("TextButton")) and d.Text and d.Text ~= "" and #d.Text <= 50 then
+						table.insert(parts, d.Text)
+						count = count + 1
+						if count >= 2 then
+							break
+						end
+					elseif d:IsA("ProximityPrompt") then
+						if d.ActionText and d.ActionText ~= "" then
+							table.insert(parts, d.ActionText)
+						end
+						if d.ObjectText and d.ObjectText ~= "" then
+							table.insert(parts, d.ObjectText)
+						end
+					end
+				end
+			end
+			local joined = table.concat(parts, " ")
+			labelCache[o] = joined
+			return joined
+		end
+
+		local function isLivingOrAnimalEntity(o)
+			if not o or not o.Parent then
+				return false
+			end
+			if o:IsA("Model") and (o:FindFirstChildOfClass("Humanoid") or o:FindFirstChildWhichIsA("Humanoid", true)) then
+				return true
+			end
+			local ancModel = o:FindFirstAncestorWhichIsA("Model")
+			if ancModel and ancModel ~= workspace and (ancModel:FindFirstChildOfClass("Humanoid") or ancModel:FindFirstChildWhichIsA("Humanoid", true)) then
+				return true
+			end
+			local n = tostring(o.Name or "")
+			if kw(n, K.Animal) or kw(n, K.Ghost) or kw(n, K.Bandit) or kw(n, K.Monk) then
+				return true
+			end
+			if ancModel and ancModel ~= workspace and (kw(ancModel.Name, K.Animal) or kw(ancModel.Name, K.Ghost) or kw(ancModel.Name, K.Bandit) or kw(ancModel.Name, K.Monk)) then
+				return true
+			end
+			return false
+		end
+
+		local function resolveDigSiteAdornee(o)
+			if not o or not o.Parent or isLivingOrAnimalEntity(o) then
+				return nil
+			end
+			if (o:IsA("Model") or o:IsA("BasePart")) and kw(o.Name, K.DigSite) and rt(o) then
+				return o
+			end
+			local anc = o:FindFirstAncestorWhichIsA("Model")
+			if anc and anc ~= workspace and kw(anc.Name, K.DigSite) and not isLivingOrAnimalEntity(anc) and rt(anc) then
+				return anc
+			end
+			if (o:IsA("Model") or o:IsA("BasePart")) and rt(o) then
+				return o
+			end
+			if anc and anc ~= workspace and not isLivingOrAnimalEntity(anc) and rt(anc) then
+				return anc
+			end
+			local p = o:FindFirstAncestorWhichIsA("BasePart")
+			if p and not isLivingOrAnimalEntity(p) then
+				return p
+			end
+			return nil
+		end
+
+		local function isDigSiteCandidate(o)
+			if not o or not o.Parent or ip(o) or isLivingOrAnimalEntity(o) then
+				return false
+			end
+			if kw(o.Name, K.DigSite) then
+				return true
+			end
+			if o:IsA("ProximityPrompt") then
+				local txt = tostring(o.ActionText or "") .. " " .. tostring(o.ObjectText or "") .. " " .. tostring(o.Name or "")
+				if kw(txt, K.DigSite) or (o.Parent and kw(o.Parent.Name, K.DigSite)) then
+					return true
+				end
+			elseif o:IsA("ClickDetector") and o.Parent and kw(o.Parent.Name, K.DigSite) then
+				return true
+			end
+			return false
+		end
+
+		local function addChestEntry(o, outList)
+			local target = resolveDigSiteAdornee(o)
+			if target and target.Parent and not ip(target) and not isLivingOrAnimalEntity(target) and not chestSet[target] and rt(target) then
+				chestSet[target] = true
+				table.insert(outList, target)
+			end
+		end
+
+		local function rebuildWorldCache(force)
+			if cacheBusy then
+				return
+			end
+			if not force and (os.clock() - lastCacheRebuild) < 30 then
+				return
+			end
+			cacheBusy = true
+			lastCacheRebuild = os.clock()
+			task.spawn(function()
+				pcall(function()
+					local models = {}
+					local nodes = {}
+					local chests = {}
+					local prompts = {}
+					local clicks = {}
+					chestSet = setmetatable({}, { __mode = "k" })
+					local all = workspace:GetDescendants()
+					for i = 1, #all do
+						local o = all[i]
+						if o and o.Parent then
+							if isDigSiteCandidate(o) then
+								addChestEntry(o, chests)
+							end
+							if o:IsA("Model") then
+								if o:FindFirstChildOfClass("Humanoid") or o:FindFirstChildWhichIsA("Humanoid", true) or kw(o.Name, K.Ghost) or kw(o.Name, K.Animal) or kw(o.Name, K.Bandit) or kw(o.Name, K.Monk) then
+									table.insert(models, o)
+								elseif kw(o.Name, K.W) or kw(o.Name, K.M) then
+									table.insert(nodes, o)
+								end
+							elseif o:IsA("BasePart") then
+								if kw(o.Name, K.W) or kw(o.Name, K.M) then
+									table.insert(nodes, o)
+								end
+							elseif o:IsA("ProximityPrompt") then
+								table.insert(prompts, o)
+							elseif o:IsA("ClickDetector") then
+								table.insert(clicks, o)
+							end
+						end
+						if i % 6000 == 0 then
+							task.wait()
+						end
+					end
+					cachedModels = models
+					cachedNodes = nodes
+					cachedChests = chests
+					cachedPrompts = prompts
+					cachedClicks = clicks
+				end)
+				cacheBusy = false
+			end)
+		end
+
+		local function registerInstance(o)
+			if not o or not o.Parent then
+				return
+			end
+			if isDigSiteCandidate(o) then
+				addChestEntry(o, cachedChests)
+			end
+			if o:IsA("Model") then
+				if o:FindFirstChildOfClass("Humanoid") or o:FindFirstChildWhichIsA("Humanoid", true) or kw(o.Name, K.Ghost) or kw(o.Name, K.Animal) or kw(o.Name, K.Bandit) or kw(o.Name, K.Monk) then
+					table.insert(cachedModels, o)
+				elseif kw(o.Name, K.W) or kw(o.Name, K.M) then
+					table.insert(cachedNodes, o)
+				end
+			elseif o:IsA("BasePart") and (kw(o.Name, K.W) or kw(o.Name, K.M)) then
+				table.insert(cachedNodes, o)
+			elseif o:IsA("ProximityPrompt") then
+				table.insert(cachedPrompts, o)
+				if S.InstantE and o.HoldDuration > 0 then
+					if promptBak[o] == nil then
+						promptBak[o] = o.HoldDuration
+					end
+					o.HoldDuration = 0
+				end
+			elseif o:IsA("ClickDetector") then
+				table.insert(cachedClicks, o)
+			end
+		end
+
+		_G.TP99_Added = workspace.DescendantAdded:Connect(registerInstance)
+		_G.TP99_Removed = workspace.DescendantRemoving:Connect(function(o)
+			labelCache[o] = nil
+			rootCache[o] = nil
+			chestSet[o] = nil
+			if activeTarget == o or (activeTarget and o:IsDescendantOf(activeTarget)) then
+				stopTargetAndRestoreMode()
+			end
+			for _, cat in pairs(hls) do
+				if cat and cat[o] then
+					local it = cat[o]
+					if it.h then pcall(function() it.h:Destroy() end) end
+					if it.bg then pcall(function() it.bg:Destroy() end) end
+					cat[o] = nil
+				end
+			end
+		end)
+
+		local function hasHealth(o)
+			if not o or not o.Parent then
+				return false
+			end
+			local h = o:IsA("Model") and (o:FindFirstChildOfClass("Humanoid") or o:FindFirstChildWhichIsA("Humanoid", true))
+			if h then
+				return h.Health > 0
+			end
+			local hpObj = o:FindFirstChild("Health", true) or o:FindFirstChild("HP", true)
+			if hpObj and (hpObj:IsA("NumberValue") or hpObj:IsA("IntValue")) then
+				return hpObj.Value > 0
+			end
+			local attrHp = o:GetAttribute("Health") or o:GetAttribute("HP")
+			if type(attrHp) == "number" then
+				return attrHp > 0
+			end
+			return o:IsA("Model")
+		end
+
+		local function isNodeAlive(o)
+			if not o or not o.Parent then
+				return false
+			end
+			local hpObj = o:FindFirstChild("Health", true) or o:FindFirstChild("HP", true)
+			if hpObj and (hpObj:IsA("NumberValue") or hpObj:IsA("IntValue")) and hpObj.Value <= 0 then
+				return false
+			end
+			local attrHp = o:GetAttribute("Health") or o:GetAttribute("HP")
+			if type(attrHp) == "number" and attrHp <= 0 then
+				return false
+			end
+			if o:IsA("BasePart") then
+				return o.Transparency < 0.98
+			elseif o:IsA("Model") then
+				local p = rt(o)
+				if p and p.Transparency < 0.98 then
+					return true
+				end
+				for _, child in ipairs(o:GetChildren()) do
+					if child:IsA("BasePart") and child.Transparency < 0.98 then
+						return true
+					end
+				end
+				return false
+			end
+			return true
+		end
+
+		local function thAnimal(o)
+			local s = lbl(o, true)
+			local low = string.lower(s)
+			if kw(s, K.T) then
+				return "เสือสมิง"
+			end
+			if kw(s, K.B) then
+				return "หมูป่า"
+			end
+			if kw(s, K.D) then
+				return "กวาง"
+			end
+			if string.find(low, "chicken", 1, true) or string.find(low, "ไก่", 1, true) then
+				return "ไก่"
+			end
+			if string.find(low, "rabbit", 1, true) or string.find(low, "กระต่าย", 1, true) then
+				return "กระต่าย"
+			end
+			if string.find(low, "wolf", 1, true) or string.find(low, "หมาป่า", 1, true) then
+				return "หมาป่า"
+			end
+			if string.find(low, "bear", 1, true) or string.find(low, "หมี", 1, true) then
+				return "หมี"
+			end
+			if string.find(low, "pet", 1, true) or string.find(low, "สัตว์เลี้ยง", 1, true) then
+				return "สัตว์เลี้ยง"
+			end
+			local h = o:IsA("Model") and (o:FindFirstChildOfClass("Humanoid") or o:FindFirstChildWhichIsA("Humanoid", true))
+			return (h and h.DisplayName and h.DisplayName ~= "") and tostring(h.DisplayName) or "สัตว์"
+		end
+
+		local function thGhost(o)
+			local low = string.lower(lbl(o, true))
+			local pairsList = {
+				{ "กระสือ", "ผีกระสือ" },
+				{ "krasue", "ผีกระสือ" },
+				{ "กระหัง", "ผีกระหัง" },
+				{ "krahang", "ผีกระหัง" },
+				{ "เปรต", "เปรต" },
+				{ "pret", "เปรต" },
+				{ "ปอบ", "ผีปอบ" },
+				{ "pop", "ผีปอบ" },
+				{ "ตานี", "ผีนางตานี" },
+				{ "tanee", "ผีนางตานี" },
+				{ "ผีโพง", "
